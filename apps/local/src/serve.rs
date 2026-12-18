@@ -46,6 +46,7 @@ struct Job {
   total: usize,
   data: Vec<Value>,
   errors: Vec<Value>,
+  robots_blocked: Vec<String>,
   created: Instant,
   task: Option<tokio::task::AbortHandle>,
 }
@@ -371,6 +372,7 @@ fn new_job(state: &AppState, total: usize) -> (String, Arc<Mutex<Job>>) {
     total,
     data: Vec::new(),
     errors: Vec::new(),
+    robots_blocked: Vec::new(),
     created: Instant::now(),
     task: None,
   }));
@@ -498,6 +500,7 @@ async fn crawl_handler(
       match result {
         Ok(outcome) => {
           j.errors = outcome.errors;
+          j.robots_blocked = outcome.robots_blocked;
           j.total = j.data.len();
           j.status = "completed";
         }
@@ -602,6 +605,7 @@ async fn job_status(State(state): State<Arc<AppState>>, Path(id): Path<String>) 
     "creditsUsed": 0,
     "expiresInSeconds": expires,
     "errors": j.errors,
+    "robotsBlocked": j.robots_blocked,
     "data": j.data,
   }))
   .into_response()

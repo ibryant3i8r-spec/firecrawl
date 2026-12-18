@@ -1,0 +1,42 @@
+name: Verify local crawler
+on:
+  push:
+    branches: [local-research]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 32
+    defaults:
+      run:
+        working-directory: apps/local
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: cargo +stable build --locked
+      - name: Check API status and hash binary
+        shell: bash
+        run: |
+          bin=target/debug/firecrawl-local
+          if [[ "$RUNNER_OS" == Windows ]]; then bin="$bin.exe"; fi
+          python scripts/check-robots.py "$bin"
+          sha256sum "$bin"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: firecrawl-local-${{ runner.os }}
+          path: |
+            apps/local/target/debug/firecrawl-local
+            apps/local/target/debug/firecrawl-local.exe
+          if-no-files-found: error
+          retention-days: 1
+      - run: cargo +stable test --locked --lib
