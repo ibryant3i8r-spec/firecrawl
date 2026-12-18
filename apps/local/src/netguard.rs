@@ -188,7 +188,7 @@ async fn serve(mut client: TcpStream, policy: NetworkPolicy) -> std::io::Result<
   // Request: version, command, reserved, address type.
   let mut request = [0u8; 4];
   client.read_exact(&mut request).await?;
-  if request[0] != 5 || request[1] != 1 {
+  if request[0] != 5 {
     return reply(&mut client, REPLY_COMMAND_NOT_SUPPORTED).await;
   }
   let host = match request[3] {
@@ -224,6 +224,12 @@ async fn serve(mut client: TcpStream, policy: NetworkPolicy) -> std::io::Result<
   client.read_exact(&mut port).await?;
   let port = u16::from_be_bytes(port);
 
+  // Consume a well-formed request before closing. With unread address bytes
+  // Windows can reset the socket and discard the rejection. Reject all
+  // non-CONNECT commands before any lookup or outgoing connection.
+  if request[1] != 1 {
+    return reply(&mut client, REPLY_COMMAND_NOT_SUPPORTED).await;
+  }
   let targets = match allowed_targets(host, port, policy).await {
     Ok(t) => t,
     Err(refused) => return reply(&mut client, refused.code).await,

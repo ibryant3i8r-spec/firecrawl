@@ -20,7 +20,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: cargo +stable build --locked
@@ -30,8 +30,9 @@ jobs:
           bin=target/debug/firecrawl-local
           if [[ "$RUNNER_OS" == Windows ]]; then bin="$bin.exe"; fi
           python scripts/check-robots.py "$bin"
-          sha256sum "$bin"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          python -c 'import hashlib,pathlib,sys; print("Engine SHA256", hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$bin"
+      - run: cargo +stable test --locked --lib
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: firecrawl-local-${{ runner.os }}
           path: |
@@ -39,4 +40,3 @@ jobs:
             apps/local/target/debug/firecrawl-local.exe
           if-no-files-found: error
           retention-days: 1
-      - run: cargo +stable test --locked --lib
